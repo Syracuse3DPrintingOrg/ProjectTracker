@@ -256,13 +256,14 @@ def test_modern_solidworks_container_note(client):
 
 
 def test_real_ole_solidworks_extraction(client):
-    """A genuine OLE SolidWorks part from a public repo, when available:
-    proves the extraction chain on real data."""
+    """A genuine OLE SolidWorks part, when one is to hand: proves the
+    extraction chain on real data. Point SQ_OLE_SAMPLE at the file."""
+    import os
     import pathlib
-    sample = pathlib.Path("/home/dmarafino/.claude/jobs/5e2a5166/tmp/real-ole.sldprt")
+    sample = pathlib.Path(os.environ.get("SQ_OLE_SAMPLE") or "no-sample.sldprt")
     if not sample.is_file():
         import pytest
-        pytest.skip("sample not on this machine")
+        pytest.skip("set SQ_OLE_SAMPLE to a SolidWorks part to run this")
     card = make_card(client)
     att = upload(client, card["id"], "arm.sldprt", sample.read_bytes())
     pv = client.get(f"/api/attachments/{att['id']}/preview").json()
