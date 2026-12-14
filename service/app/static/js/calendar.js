@@ -17,7 +17,8 @@
       String(d.getDate()).padStart(2, "0");
   }
 
-  function esc(t) { const d = document.createElement("div"); d.textContent = t; return d.innerHTML; }
+  // Safe for text and for quoted attribute values alike.
+  function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
 
   function selectedProjects() {
     const boxes = [...document.querySelectorAll(".cal-project")];
@@ -57,7 +58,7 @@
       const faded = cursor.getMonth() !== month ? "faded" : "";
       const now = day === today ? "today" : "";
       const items = (byDate[day] || []).map(c =>
-        `<a class="cal-card ${c.done ? "done" : ""} p${c.priority} ${day < today && !c.done ? "overdue" : ""}"` +
+        `<a class="cal-card ${c.done ? "done" : ""} p${Number(c.priority) || 0} ${day < today && !c.done ? "overdue" : ""}"` +
         ` href="/project/${c.project_id}" title="${esc(c.title)} (${esc(c.project_name)} · ${esc(c.status)})">` +
         `${esc(c.title)}</a>`
       ).join("");

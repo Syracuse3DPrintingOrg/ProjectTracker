@@ -70,9 +70,14 @@ def _secret_key() -> str:
     try:
         key = path.read_text().strip()
     except OSError:
+        key = ""
+    if not key:
+        # Missing, or left empty by an interrupted write: never sign
+        # sessions with an empty key.
         config.DATA_DIR.mkdir(parents=True, exist_ok=True)
         key = secrets.token_hex(32)
         path.write_text(key)
+    config.keep_private(path)
     _secret_cache[str(path)] = key
     return key
 
@@ -141,4 +146,12 @@ def auth_required(settings: dict | None = None) -> bool:
 def valid_display_token(token: str | None, settings: dict | None = None) -> bool:
     s = settings or config.load_settings()
     expected = s.get("display_token", "")
-    return bool(expected) and bool(token) and hmac.compare_digest(token, expected)
+    return same_secret(token, expected)
+
+
+def same_secret(given: str | None, expected: str | None) -> bool:
+    """Constant-time comparison that takes any text. compare_digest on
+    its own refuses strings with non-ASCII characters."""
+    if not given or not expected:
+        return False
+    return hmac.compare_digest(given.encode(), expected.encode())

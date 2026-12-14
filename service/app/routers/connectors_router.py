@@ -1,13 +1,12 @@
 """Claude Code connector endpoints and dashboard."""
 
-import hmac
 import secrets
 
 from fastapi import APIRouter, Header, HTTPException, Request
 from pydantic import BaseModel
 
 from .. import config
-from ..services import connectors, store
+from ..services import auth, connectors, store
 from .pages import _page_context, templates
 
 router = APIRouter(tags=["connectors"])
@@ -36,7 +35,7 @@ def post_snapshot(
     body: SnapshotIn, x_connector_token: str = Header(default="")
 ):
     expected = _connector_token()
-    if not x_connector_token or not hmac.compare_digest(x_connector_token, expected):
+    if not auth.same_secret(x_connector_token, expected):
         raise HTTPException(401, "bad connector token")
     snapshot = connectors.store_snapshot(body.machine, body.projects)
     return {"ok": True, "projects": len(snapshot["projects"])}

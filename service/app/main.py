@@ -39,8 +39,10 @@ app = FastAPI(title=config.APP_NAME, version=config.APP_VERSION, lifespan=lifesp
 _STATIC = Path(__file__).parent / "static"
 app.mount("/static", StaticFiles(directory=_STATIC), name="static")
 
-# Paths that never require a session.
-_OPEN_PREFIXES = ("/static/", "/login", "/health", "/auth/oidc/")
+# Paths that never require a session: these exactly, and anything under
+# the prefixes.
+_OPEN_PATHS = ("/login", "/login/recovery", "/health")
+_OPEN_PREFIXES = ("/static/", "/auth/oidc/")
 _DISPLAY_PREFIXES = ("/display", "/api/display", "/kiosk", "/api/kiosk")
 
 
@@ -62,7 +64,7 @@ async def session_guard(request: Request, call_next):
     request.state.user = None
     if auth.auth_required():
         settings = config.load_settings()
-        open_path = path in ("/login", "/health") or path.startswith(_OPEN_PREFIXES)
+        open_path = path in _OPEN_PATHS or path.startswith(_OPEN_PREFIXES)
         display_ok = _is_display_path(path) and auth.valid_display_token(
             request.query_params.get("token"), settings
         )
@@ -85,12 +87,25 @@ async def session_guard(request: Request, call_next):
             if path.startswith("/api/"):
                 return JSONResponse({"detail": "not authenticated"}, status_code=401)
             return RedirectResponse(f"/login?next={path}", status_code=303)
-        if user and not rbac.allowed(user["role"], request.method, path):
+        # Open paths skip the role table: a signed-in viewer may still
+        # post the login form to switch accounts.
+        if user and not open_path and not rbac.allowed(user["role"], request.method, path):
             return JSONResponse(
                 {"detail": rbac.deny_message(user["role"], request.method, path)},
                 status_code=403,
             )
     return await call_next(request)
+
+
+@app.middleware("http")
+async def response_headers(request: Request, call_next):
+    """Headers every answer carries: browsers take the declared type at
+    its word, and addresses (which can hold a display token) are not
+    passed on to other sites."""
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("Referrer-Policy", "same-origin")
+    return response
 
 
 @app.get("/health")

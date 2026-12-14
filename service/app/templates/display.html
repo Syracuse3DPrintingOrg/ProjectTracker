@@ -65,7 +65,8 @@
     const url = "/api/display" + (urlQs.toString() ? "?" + urlQs.toString() : "");
     let lastPayload = "";
 
-    function esc(t) { const d = document.createElement("div"); d.textContent = t; return d.innerHTML; }
+    // Safe for text and for quoted attribute values alike.
+    function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
 
     function localDateStr() {
       const d = new Date();
@@ -78,7 +79,7 @@
       if (HIDE_DONE) tasks = tasks.filter(t => !t.done);
       document.getElementById("tasks").innerHTML = tasks.map(t => {
         const overdue = t.due && t.due < today && !t.done;
-        return `<li class="${t.done ? "done" : ""} p${t.priority}">` +
+        return `<li class="${t.done ? "done" : ""} p${Number(t.priority) || 0}">` +
           `<span class="box">${t.done ? "✓" : "▢"}</span>` +
           `<span class="title">${esc(t.title)}</span>` +
           (t.checklist ? `<span class="proj">☑ ${esc(t.checklist)}</span>` : "") +

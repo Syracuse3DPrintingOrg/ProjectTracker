@@ -10,7 +10,9 @@ tracker once.
 """
 
 import os
+import re
 import secrets
+import shlex
 import shutil
 import subprocess
 from urllib.parse import urlencode
@@ -130,10 +132,17 @@ def adb_available() -> bool:
     return shutil.which("adb") is not None
 
 
+# A host name or address with an optional port, and nothing adb could
+# read as one of its own options.
+_ADB_HOST = re.compile(r"^[A-Za-z0-9\[][A-Za-z0-9.\-_:\[\]]*$")
+
+
 def _normalize_host(adb_host: str) -> str:
     host = adb_host.strip()
     if not host:
         raise AdbError("no ADB address set for this display")
+    if not _ADB_HOST.match(host):
+        raise AdbError("the ADB address should be a host name or IP, like 192.168.1.60")
     if ":" not in host:
         host += ":5555"
     return host
@@ -149,10 +158,13 @@ def build_adb_commands(adb_host: str, action: str, url: str = "") -> list[list[s
         return [
             connect,
             ["adb", "-s", host, "shell", "input", "keyevent", "KEYCODE_WAKEUP"],
+            # adb hands everything after "shell" to the TV's own shell as
+            # one line, so the URL travels quoted: its "&" separators
+            # would otherwise end the command early.
             [
                 "adb", "-s", host, "shell", "am", "start",
                 "-a", "android.intent.action.VIEW",
-                "-d", url,
+                "-d", shlex.quote(url),
             ],
         ]
     if action == "hide":

@@ -621,37 +621,39 @@ def move_card(card_id: int, column_id: int, position: int) -> dict | None:
                 and old_column != column_id
             ):
                 _respawn(conn, dict(card), column_id)
-            return get_card(card_id)
-        ids = [
-            r["id"]
-            for r in conn.execute(
-                "SELECT id FROM cards WHERE column_id = ? AND parent_id IS NULL"
+        else:
+            # The board sends an index among the cards it shows, so the
+            # drop slot is worked out among those; archived cards keep
+            # their column and sort after them.
+            rows = conn.execute(
+                "SELECT id, archived FROM cards"
+                " WHERE column_id = ? AND parent_id IS NULL AND id != ?"
                 " ORDER BY position, id",
-                (column_id,),
+                (column_id, card_id),
+            ).fetchall()
+            shown = [r["id"] for r in rows if not r["archived"]]
+            hidden = [r["id"] for r in rows if r["archived"]]
+            position = max(0, min(position, len(shown)))
+            shown.insert(position, card_id)
+            old_column = card["column_id"]
+            conn.execute(
+                "UPDATE cards SET column_id = ?, updated_at = datetime('now')"
+                " WHERE id = ?",
+                (column_id, card_id),
             )
-        ]
-        if card_id in ids:
-            ids.remove(card_id)
-        position = max(0, min(position, len(ids)))
-        ids.insert(position, card_id)
-        old_column = card["column_id"]
-        conn.execute(
-            "UPDATE cards SET column_id = ?, updated_at = datetime('now')"
-            " WHERE id = ?",
-            (column_id, card_id),
-        )
-        for i, cid in enumerate(ids):
-            conn.execute("UPDATE cards SET position = ? WHERE id = ?", (i, cid))
-        if old_column != column_id:
-            _renumber_column(conn, old_column)
-        # A recurring card that lands in a done column respawns for the
-        # next round instead of staying finished.
-        if (
-            card["recur_days"] > 0
-            and target["is_done"]
-            and old_column != column_id
-        ):
-            _respawn(conn, dict(card), column_id)
+            for i, cid in enumerate(shown + hidden):
+                conn.execute("UPDATE cards SET position = ? WHERE id = ?", (i, cid))
+            if old_column != column_id:
+                _renumber_column(conn, old_column)
+            # A recurring card that lands in a done column respawns for the
+            # next round instead of staying finished.
+            if (
+                card["recur_days"] > 0
+                and target["is_done"]
+                and old_column != column_id
+            ):
+                _respawn(conn, dict(card), column_id)
+    # Read back once the change is committed.
     return get_card(card_id)
 
 
@@ -680,7 +682,9 @@ def _respawn(conn, card: dict, done_column_id: int) -> None:
 
 def search_cards(query: str, project_id: int | None = None, limit: int = 50) -> list[dict]:
     """Search titles, descriptions, and labels across active projects."""
-    like = f"%{query.strip()}%"
+    # % and _ in what someone typed are text to find, not wildcards.
+    term = query.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    like = f"%{term}%"
     sql = (
         "SELECT cards.*, projects.name AS project_name,"
         " columns.name AS status, columns.is_done AS done"
@@ -688,7 +692,8 @@ def search_cards(query: str, project_id: int | None = None, limit: int = 50) -> 
         " JOIN projects ON projects.id = cards.project_id"
         " JOIN columns ON columns.id = cards.column_id"
         " WHERE projects.archived = 0 AND cards.archived = 0"
-        " AND (cards.title LIKE ? OR cards.description LIKE ? OR cards.labels LIKE ?)"
+        " AND (cards.title LIKE ? ESCAPE '\\' OR cards.description LIKE ? ESCAPE '\\'"
+        " OR cards.labels LIKE ? ESCAPE '\\')"
     )
     args: list = [like, like, like]
     if project_id:
@@ -768,13 +773,16 @@ def import_data(data: dict) -> dict:
         conn.execute("DELETE FROM projects")
         for p in projects:
             status = p.get("status", "active")
+            kind = p.get("kind", "board")
             conn.execute(
                 "INSERT INTO projects (id, name, position, archived, claude_path,"
-                " status, created_at)"
-                " VALUES (?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')))",
+                " status, description, kind, created_at)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')))",
                 (p.get("id"), p.get("name", "Project"), p.get("position", 0),
                  p.get("archived", 0), p.get("claude_path", ""),
                  status if status in PROJECT_STATUSES else "active",
+                 p.get("description") or "",
+                 kind if kind in PROJECT_KINDS else "board",
                  p.get("created_at")),
             )
         for c in columns:

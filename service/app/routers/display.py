@@ -35,6 +35,18 @@ def _resolve_list(chosen: str) -> int | None:
     return None
 
 
+def _scale(value) -> str:
+    """The text size multiplier, as a plain number in a sane range. It
+    goes into the page's stylesheet, so nothing else gets through."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return "1"
+    if not 0.25 <= number <= 6:  # also turns away NaN
+        return "1"
+    return f"{number:g}"
+
+
 def _compact_today(owner: int | None = None) -> dict:
     tasks = []
     for card in store.list_today(owner=owner):
@@ -153,7 +165,7 @@ def kiosk_page(request: Request, d: str = ""):
         "kiosk.html",
         {
             "theme": params.get("theme", "dark"),
-            "scale": params.get("scale", "1"),
+            "scale": _scale(params.get("scale", "1")),
             "tv": params.get("tv", "") in ("1", "true"),
             "hide_done": params.get("hide_done", "") in ("1", "true"),
             "title": params.get("title", ""),
@@ -186,7 +198,7 @@ def display_page(request: Request, d: str = ""):
         "display.html",
         {
             "theme": params.get("theme", "dark"),
-            "scale": params.get("scale", "1"),
+            "scale": _scale(params.get("scale", "1")),
             "clock": params.get("clock", "1") not in ("0", "false", ""),
             "hide_done": params.get("hide_done", "") in ("1", "true"),
             "tv": params.get("tv", "") in ("1", "true"),

@@ -97,3 +97,19 @@ def test_settings_cache_sees_fresh_writes(temp_data_dir):
     assert config.load_settings()["app_title"] == "One"
     config.save_settings({"app_title": "Two"})
     assert config.load_settings()["app_title"] == "Two"
+
+
+def test_files_holding_secrets_are_owner_only(temp_data_dir):
+    import os
+    import stat
+
+    if os.name != "posix":
+        import pytest
+
+        pytest.skip("permission bits are a POSIX thing")
+    config.save_settings({"display_token": "wall"})
+    auth._secret_cache.clear()
+    auth.make_session_token(1, "abc")
+    for name in ("settings.json", "secret_key"):
+        mode = stat.S_IMODE((temp_data_dir / name).stat().st_mode)
+        assert mode == 0o600, name

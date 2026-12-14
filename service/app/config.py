@@ -117,6 +117,15 @@ def load_settings() -> dict:
     return merged
 
 
+def keep_private(path: Path) -> None:
+    """Owner-only permissions for a file that holds keys or tokens. Some
+    mounted shares refuse the change; the file still works there."""
+    try:
+        os.chmod(path, 0o600)
+    except OSError:
+        pass
+
+
 def save_settings(updates: dict) -> dict:
     """Persist only saveable keys; leaves keys absent from updates untouched.
 
@@ -133,6 +142,7 @@ def save_settings(updates: dict) -> dict:
                 saved[key] = value
         tmp = settings_path().with_suffix(".json.tmp")
         tmp.write_text(json.dumps(saved, indent=2))
+        keep_private(tmp)
         os.replace(tmp, settings_path())
         # Filesystem timestamps can be coarser than back-to-back saves,
         # so never trust the mtime stamp across our own writes.

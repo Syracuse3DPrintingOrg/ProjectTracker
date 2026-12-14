@@ -10,6 +10,45 @@
 - The container now runs on Python 3.15, with current releases of
   FastAPI, Uvicorn, httpx and the other libraries, and SortableJS 1.15.7
   for drag and drop.
+- **Attachments open more carefully.** PDFs, images, video, audio and
+  plain text still open in the browser from a file's link. Every other
+  type, web pages and SVG drawings included, now downloads instead.
+  Previews inside SQ are unchanged.
+- Previews turn away Word, Excel and 3MF files that would unpack to more
+  than 200 MB, and an upload over the 100 MB limit is refused before it
+  is read.
+- `settings.json`, the session key and the connector status file are now
+  readable only by the account SQ runs as.
+- The Pi display script keeps the display address in a file only root
+  and the display user can read.
+
+### Fixed
+
+- Card titles, project names and repo paths that contain quotation marks
+  now show as plain text on the calendar and the Claude Code dashboard.
+- **Android TV pop-up.** The display address now reaches the TV whole.
+  Before, everything after the first option was cut off, so a display
+  with a theme, a text size or a display token opened without them.
+- **Raspberry Pi displays** with options or a display token in their
+  address no longer sit on a blank screen for up to fifteen minutes at
+  boot while the script waits on an address it had read wrongly. Re-run
+  `pi-display-setup.sh` with the display's URL to pick up the fix.
+- **Restore** brings back each project's description and whether it is a
+  list or a board. A backup file that is damaged is refused with a clear
+  message, and nothing is changed.
+- Dropping a card into a column that also holds archived cards puts it
+  where you dropped it.
+- Ticking a subtask done from the board or a kiosk now records the move
+  in its activity.
+- Search treats `%` and `_` as the characters themselves.
+- A new card sent to a column from another project is refused instead of
+  vanishing from both boards.
+- A viewer can use the sign-in form to switch to another account.
+- Odd input no longer produces a server error: a display or connector
+  token with accented characters, an empty field in a card update sent
+  through the API, a damaged 3MF or SolidWorks file, an unusual
+  connector report, or an AI server that answers with something other
+  than JSON.
 
 ## [0.17.0] - 2026-11-18
 

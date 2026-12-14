@@ -176,7 +176,7 @@ def _remember(**data) -> str:
 def take(state: str | None, cookie: str | None) -> dict:
     """The trip this callback belongs to, used up. The state in the URL
     and the one in the browser's cookie must match."""
-    if not state or not cookie or not hmac.compare_digest(state, cookie):
+    if not state or not cookie or not hmac.compare_digest(state.encode(), cookie.encode()):
         raise OidcError("That sign-in expired or came from somewhere else. Try again.")
     with _lock:
         trip = _pending.pop(state, None)

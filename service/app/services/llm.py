@@ -75,6 +75,9 @@ def complete(prompt: str, settings: dict | None = None) -> str:
         )
     except httpx.HTTPError as exc:
         raise LLMError(f"{provider} request failed: {exc}")
+    except ValueError:
+        # A 200 whose body is not JSON: usually the wrong address.
+        raise LLMError(f"{provider} sent a reply SQ could not read")
     raise LLMError(f"unknown provider: {provider}")
 
 

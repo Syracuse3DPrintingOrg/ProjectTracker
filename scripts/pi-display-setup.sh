@@ -23,6 +23,11 @@ if [[ "${2:-}" == "--rotate" && -n "${3:-}" ]]; then
   esac
 fi
 
+if [[ "$URL" == *"'"* ]]; then
+  echo "the display URL cannot contain a single quote" >&2
+  exit 1
+fi
+
 if [[ -z "$URL" ]]; then
   echo "Usage: $0 <display-url> [--rotate 0|90|180|270]" >&2
   echo "Get the URL from the tracker's Displays page." >&2
@@ -44,11 +49,17 @@ CAGE="$(command -v cage)"
 sudo usermod -aG _seatd "$KUSER" 2>/dev/null || true
 sudo systemctl enable --now seatd 2>/dev/null || true
 
+# The URL is quoted: systemd reads this file and the helper scripts
+# below source it, and a bare "&" between the URL's options would cut it
+# short there. It can carry the display token, so only root and the
+# display user may read it.
 sudo mkdir -p /etc/projecttracker
 sudo tee /etc/projecttracker/display-env >/dev/null <<EOF
-DISPLAY_URL=$URL
+DISPLAY_URL='$URL'
 DISPLAY_ROTATE=$ROTATE
 EOF
+sudo chown root:"$(id -gn "$KUSER")" /etc/projecttracker/display-env
+sudo chmod 640 /etc/projecttracker/display-env
 
 # Health gate: do not launch the browser into a connection-refused page.
 sudo tee /usr/local/bin/projecttracker-wait-health >/dev/null <<'EOF'

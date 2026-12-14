@@ -6,7 +6,8 @@
   const dialog = document.getElementById("link-dialog");
   const form = document.getElementById("link-form");
 
-  function esc(t) { const d = document.createElement("div"); d.textContent = t; return d.innerHTML; }
+  // Safe for text and for quoted attribute values alike.
+  function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
 
   function ago(seconds) {
     if (seconds < 90) return seconds + "s ago";

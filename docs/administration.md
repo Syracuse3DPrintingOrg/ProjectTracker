@@ -74,7 +74,7 @@ Treat both like passwords for a single narrow job, and rotate the display token 
 
 ## Backup and restore
 
-Settings, Backup and Restore downloads one JSON file holding every project, column, and card (subtasks are cards too, so they ride along). Restoring replaces all projects, columns, and cards with the file's contents, so it asks for confirmation; backups from older versions that carried a separate subtasks list import cleanly.
+Settings, Backup and Restore downloads one JSON file holding every project, column, and card (subtasks are cards too, so they ride along). Restoring replaces all projects, columns, and cards with the file's contents, so it asks for confirmation; backups from older versions that carried a separate subtasks list import cleanly. Comments, activity, attachment links, and personal Today lists belong to the cards being replaced, so a restore clears them as well. To go back in time without losing those, restore a copy of the data folder instead.
 
 Know what the JSON does **not** contain: user accounts and passwords, settings (including AI keys, the app title, and both device tokens), API keys, attachment files, and each card's comment and activity trail. The JSON is great for moving boards between instances or keeping a second copy of the work itself. For a complete backup, copy the whole data folder: `tracker.db`, `settings.json`, `secret_key`, and `attachments/` together are the entire instance.
 
@@ -83,6 +83,7 @@ Know what the JSON does **not** contain: user accounts and passwords, settings (
 - **Open until the first user.** With no users, SQ trusts the network completely, which suits a home LAN. Do not expose an open instance to the internet; add users first, and even then prefer keeping SQ on the LAN or behind your own access controls.
 - **What locks when users exist.** Everything requires a session, an API key, or a device token, except the login page, the Pocket ID sign-in pages, the health check, static assets, and the display pages with a valid token.
 - **What tokens can and cannot do.** The display token reads the Today list and can toggle a task done from the kiosk; that is its entire reach, with no access to boards, settings, or the rest of the API. The connector token can only post Claude Code status snapshots. API keys act as member or viewer, never admin, so they cannot touch users, settings, keys, display configuration, or backups. A leaked device credential is an annoyance, not a takeover.
+- **Uploaded files.** Opening an attachment's link shows PDFs, images, video, audio, and plain text in the browser. Anything else, including HTML pages and SVG drawings, downloads instead, so a file someone attached cannot act as a page of SQ.
 - **Passwords and sessions.** The 4-character minimum is a floor for a household; use longer passwords for anything more exposed. Sessions are signed with a key stored at `data/secret_key` (overridable with `TRACKER_SECRET_KEY`), so guard the data folder like the credential store it is.
 
 

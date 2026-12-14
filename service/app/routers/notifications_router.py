@@ -2,7 +2,7 @@
 user sees and clears only their own rows, whatever their role."""
 
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from ..services import notifications
 
@@ -19,7 +19,7 @@ def _me(request: Request) -> int:
 
 
 class ReadIn(BaseModel):
-    ids: list[int] = []
+    ids: list[int] = Field(default=[], max_length=500)
     all: bool = False
 
 

@@ -224,6 +224,12 @@ def delete_column(column_id: int):
 def create_card(body: CardIn, request: Request):
     if not store.get_project(body.project_id):
         raise HTTPException(404, "project not found")
+    column = next(
+        (c for c in store.list_columns(body.project_id) if c["id"] == body.column_id),
+        None,
+    )
+    if not column:
+        raise HTTPException(422, "that column is not part of this project")
     card = store.create_card(
         body.project_id,
         body.column_id,
@@ -277,6 +283,11 @@ def update_card(card_id: int, body: CardUpdate, request: Request):
     clear = updates.pop("clear_assignee", False)
     if clear:
         updates["assignee_id"] = None
+    # A field sent as null means "leave it alone"; only the assignee can
+    # be cleared that way.
+    updates = {
+        k: v for k, v in updates.items() if v is not None or k == "assignee_id"
+    }
     if "assignee_id" in updates and updates["assignee_id"] is not None:
         from ..services import users
 
@@ -496,10 +507,18 @@ def export_data():
 def import_data(body: ImportIn):
     if not body.confirm:
         raise HTTPException(400, "set confirm=true; the import replaces everything")
-    counts = store.import_data(
-        {"projects": body.projects, "columns": body.columns,
-         "cards": body.cards, "subtasks": body.subtasks}
-    )
+    import sqlite3
+
+    try:
+        counts = store.import_data(
+            {"projects": body.projects, "columns": body.columns,
+             "cards": body.cards, "subtasks": body.subtasks}
+        )
+    except (KeyError, TypeError, AttributeError, ValueError, sqlite3.Error):
+        # Nothing was changed: the restore is one transaction.
+        raise HTTPException(
+            422, "That backup could not be read, so nothing was changed."
+        )
     return {"ok": True, **counts}
 
 
@@ -513,6 +532,8 @@ def import_trello_board(body: dict):
         return trello_import.import_trello(body)
     except ValueError as exc:
         raise HTTPException(422, str(exc))
+    except TypeError:
+        raise HTTPException(422, trello_import._NOT_TRELLO)
 
 
 @router.post("/cards/{card_id}/today")

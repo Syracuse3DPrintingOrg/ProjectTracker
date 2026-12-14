@@ -114,7 +114,8 @@
     let view = "today";
     let lastData = null;
 
-    function esc(t) { const d = document.createElement("div"); d.textContent = t; return d.innerHTML; }
+    // Safe for text and for quoted attribute values alike.
+    function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
 
     function toast(msg) {
       const el = document.getElementById("toast");
@@ -135,7 +136,7 @@
       if (t.checklist) meta += `<div>&#9745; ${esc(t.checklist)}</div>`;
       if (t.due) meta += `<div class="due-badge ${overdue ? "overdue" : ""}">${esc(t.due)}</div>`;
       meta += `<div>${esc(t.project)}</div>`;
-      return `<div class="task ${t.done ? "done" : ""} p${t.priority}" data-id="${t.id}">` +
+      return `<div class="task ${t.done ? "done" : ""} p${Number(t.priority) || 0}" data-id="${t.id}">` +
         `<span class="box">${t.done ? "✓" : "▢"}</span>` +
         `<span class="title">${esc(t.title)}</span>` +
         `<span class="meta">${meta}</span></div>`;

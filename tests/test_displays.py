@@ -41,7 +41,7 @@ def test_adb_command_building():
     cmds = displays.build_adb_commands("192.168.1.60", "show", "http://t/display?d=1")
     assert cmds[0] == ["adb", "connect", "192.168.1.60:5555"]
     assert cmds[1][-1] == "KEYCODE_WAKEUP"
-    assert cmds[2][-1] == "http://t/display?d=1"
+    assert cmds[2][-1] == "'http://t/display?d=1'"
     assert "-s" in cmds[2] and "192.168.1.60:5555" in cmds[2]
 
     hide = displays.build_adb_commands("192.168.1.60:5037", "hide")
@@ -54,6 +54,31 @@ def test_adb_command_building():
         displays.build_adb_commands("192.168.1.60", "show", "")
     with pytest.raises(displays.AdbError):
         displays.build_adb_commands("192.168.1.60", "reboot")
+
+
+def test_adb_url_reaches_the_tv_shell_as_one_word():
+    """adb joins everything after "shell" into one line for the TV's
+    shell, so a URL with several options has to arrive quoted."""
+    import shlex
+
+    url = "http://t/kiosk?d=1&theme=dark&token=abc"
+    show = displays.build_adb_commands("192.168.1.60", "show", url)[2]
+    line = " ".join(show[show.index("shell") + 1:])
+    assert shlex.split(line)[-1] == url
+    odd = "http://t$(reboot)/kiosk?d=1&x=`id`;'"
+    show = displays.build_adb_commands("192.168.1.60", "show", odd)[2]
+    assert shlex.split(" ".join(show[show.index("shell") + 1:]))[-1] == odd
+
+
+@pytest.mark.parametrize("host", ["-a", "tv one", "tv;reboot", "$(id)", "--help"])
+def test_adb_address_must_look_like_a_host(host):
+    with pytest.raises(displays.AdbError):
+        displays.build_adb_commands(host, "hide")
+
+
+@pytest.mark.parametrize("host", ["192.168.1.60", "tv.lan:5555", "living-room_tv", "[fe80::1]:5555"])
+def test_adb_address_accepts_names_and_addresses(host):
+    assert displays.build_adb_commands(host, "hide")[0][0:2] == ["adb", "connect"]
 
 
 def test_run_adb_reports_connect_failure(temp_data_dir, monkeypatch):

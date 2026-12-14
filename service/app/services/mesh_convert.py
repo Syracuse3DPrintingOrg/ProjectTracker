@@ -13,6 +13,9 @@ from pathlib import Path
 from xml.etree import ElementTree
 
 TRIANGLE_CAP = 2_000_000
+# The most model XML a 3MF may unpack to. A 3MF is a zip, and a small one
+# can claim to hold gigabytes.
+MODEL_XML_CAP = 200 * 1024 * 1024
 
 
 class ConvertError(Exception):
@@ -46,9 +49,20 @@ def threemf_to_stl(path: Path) -> bytes:
             )
             if not model_name:
                 raise ConvertError("no 3D model inside this 3MF")
+            if z.getinfo(model_name).file_size > MODEL_XML_CAP:
+                raise ConvertError(
+                    "the mesh is too large to preview; open it in a slicer"
+                )
             root = ElementTree.fromstring(z.read(model_name))
     except (zipfile.BadZipFile, ElementTree.ParseError) as exc:
         raise ConvertError(f"could not read the 3MF: {exc}")
+    try:
+        return _stl_bytes(_threemf_triangles(root))
+    except (AttributeError, ValueError, TypeError, OverflowError) as exc:
+        raise ConvertError("the 3MF model is damaged or incomplete") from exc
+
+
+def _threemf_triangles(root) -> list[tuple]:
 
     ns = {"m": root.tag.split("}")[0].strip("{")} if "}" in root.tag else {"m": ""}
 
@@ -113,7 +127,7 @@ def threemf_to_stl(path: Path) -> bytes:
     else:
         for tris in meshes.values():
             triangles.extend(tris)
-    return _stl_bytes(triangles)
+    return triangles
 
 
 def obj_to_stl(path: Path) -> bytes:
@@ -154,6 +168,7 @@ def obj_to_stl(path: Path) -> bytes:
 
 
 STREAM_SCAN_CAP = 30 * 1024 * 1024
+DIB_CANDIDATE_CAP = 10_000
 
 
 def _dib_to_bmp(dib: bytes) -> bytes | None:
@@ -180,7 +195,7 @@ def _dib_to_bmp(dib: bytes) -> bytes | None:
     expected = offset - 14 + max(size_image, stride * abs(height))
     if len(dib) < expected:
         return None
-    body = dib[:expected]
+    body = bytes(dib[:expected])
     header = b"BM" + struct.pack("<IHHI", 14 + len(body), 0, 0, offset)
     return header + body
 
@@ -197,15 +212,19 @@ def _image_from_bytes(data: bytes) -> tuple[bytes, str] | None:
     if data.startswith(b"BM"):
         return data, "image/bmp"
     # WMF/EMF thumbnails usually carry the raster as an embedded DIB.
+    # A view, not a slice: copying the tail for every candidate header
+    # turns a crafted stream into minutes of work.
+    view = memoryview(data)
     start = 0
-    while True:
+    for _ in range(DIB_CANDIDATE_CAP):
         pos = data.find(b"\x28\x00\x00\x00", start)
         if pos == -1:
             return None
-        bmp = _dib_to_bmp(data[pos:])
+        bmp = _dib_to_bmp(view[pos:])
         if bmp:
             return bmp, "image/bmp"
         start = pos + 4
+    return None
 
 
 def scan_streams_for_preview(streams) -> tuple[bytes, str] | None:
@@ -267,7 +286,9 @@ def extract_embedded_preview(path: Path) -> tuple[bytes, str] | None:
                 return scan_streams_for_preview(streams())
             finally:
                 ole.close()
-    except OSError:
+    except Exception:
+        # A damaged container can fail in many ways inside the parser;
+        # none of them should take the preview request down with it.
         return None
     try:
         with zipfile.ZipFile(path) as z:

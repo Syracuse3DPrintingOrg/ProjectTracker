@@ -19,6 +19,9 @@ _lock = threading.Lock()
 
 STATE_FILE = "connectors.json"
 
+# The most repos one report may carry; anything past that is dropped.
+PROJECT_CAP = 200
+
 # A machine that has not reported for this long is flagged stale.
 STALE_AFTER = 180
 
@@ -41,6 +44,7 @@ def _write(data: dict) -> None:
     config.DATA_DIR.mkdir(parents=True, exist_ok=True)
     tmp = _path().with_suffix(".json.tmp")
     tmp.write_text(json.dumps(data))
+    config.keep_private(tmp)
     os.replace(tmp, _path())
 
 
@@ -50,7 +54,9 @@ def store_snapshot(machine: str, projects: list[dict]) -> dict:
     snapshot = {
         "machine": machine,
         "received_at": time.time(),
-        "projects": [_clean_project(p) for p in projects if isinstance(p, dict)],
+        "projects": [
+            _clean_project(p) for p in projects[:PROJECT_CAP] if isinstance(p, dict)
+        ],
     }
     with _lock:
         data = _read()
@@ -61,13 +67,13 @@ def store_snapshot(machine: str, projects: list[dict]) -> dict:
 
 def _clean_project(p: dict) -> dict:
     sessions = []
-    for s in p.get("sessions") or []:
+    for s in _as_list(p.get("sessions")):
         if not isinstance(s, dict):
             continue
         state = s.get("state")
         try:
             age = int(s.get("age_seconds") or 0)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             age = 0
         session = {
             "state": state if state in SESSION_STATES else "idle",
@@ -91,7 +97,7 @@ def _clean_project(p: dict) -> dict:
         def _count(value):
             try:
                 return int(value or 0)
-            except (TypeError, ValueError):
+            except (TypeError, ValueError, OverflowError):
                 return 0
 
         clean["beads"] = {
@@ -99,10 +105,16 @@ def _clean_project(p: dict) -> dict:
             "in_progress": _count(beads.get("in_progress")),
             "blocked": _count(beads.get("blocked")),
             "in_progress_titles": [
-                str(t)[:200] for t in (beads.get("in_progress_titles") or [])[:5]
+                str(t)[:200] for t in _as_list(beads.get("in_progress_titles"))[:5]
             ],
         }
     return clean
+
+
+def _as_list(value) -> list:
+    """Reports come from a script on another machine; a field that should
+    be a list and is not counts as empty."""
+    return value if isinstance(value, list) else []
 
 
 def _project_state(sessions: list[dict]) -> str:

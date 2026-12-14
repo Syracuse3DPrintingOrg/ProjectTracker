@@ -19,6 +19,11 @@ from .. import config, database
 
 MAX_SIZE = 100 * 1024 * 1024  # 100 MB, generous for meshes and archives
 
+# The most a document may unpack to before SQ will read it for a preview.
+# Office files and 3MF models are zips, and a small one can claim to hold
+# gigabytes.
+UNPACKED_CAP = 200 * 1024 * 1024
+
 TABLE_ROW_CAP = 200
 TABLE_COL_CAP = 30
 TEXT_CAP = 60_000
@@ -261,6 +266,14 @@ def _head(path: Path, size: int = 4096) -> bytes:
         return b""
 
 
+def check_unpacked_size(z: zipfile.ZipFile) -> None:
+    """Refuse an archive that would unpack to more than the cap. zipfile
+    holds each member to its declared size, so the declared sizes are a
+    true upper bound."""
+    if sum(i.file_size for i in z.infolist()) > UNPACKED_CAP:
+        raise ValueError("it unpacks to more than SQ will read for a preview")
+
+
 def _preview_zip(path: Path) -> dict:
     """What is inside an archive, as a table."""
     try:
@@ -303,6 +316,8 @@ def _preview_csv(path: Path) -> dict:
 def _preview_xlsx(path: Path) -> dict:
     import openpyxl
 
+    with zipfile.ZipFile(path) as z:
+        check_unpacked_size(z)
     wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
     ws = wb[wb.sheetnames[0]]
     rows = []
@@ -328,6 +343,7 @@ def _preview_docx(path: Path) -> dict:
     """Word text without python-docx: a .docx is a zip; paragraphs are
     w:p elements in word/document.xml."""
     with zipfile.ZipFile(path) as z:
+        check_unpacked_size(z)
         xml = z.read("word/document.xml").decode("utf-8", errors="replace")
     paragraphs = []
     for p in re.findall(r"<w:p[ >].*?</w:p>", xml, re.DOTALL):
@@ -343,6 +359,8 @@ def _preview_docx(path: Path) -> dict:
 
 
 def _preview_text(path: Path) -> dict:
-    data = path.read_bytes()[: TEXT_CAP + 1]
+    # Characters can take up to four bytes each, so read that much and no more.
+    with open(path, "rb") as f:
+        data = f.read(TEXT_CAP * 4 + 1)
     text = data.decode("utf-8", errors="replace")
-    return {"kind": "text", "text": text[:TEXT_CAP], "truncated": len(data) > TEXT_CAP}
+    return {"kind": "text", "text": text[:TEXT_CAP], "truncated": len(text) > TEXT_CAP}

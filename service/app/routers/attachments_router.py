@@ -9,11 +9,39 @@ from ..services import attachments, store
 
 router = APIRouter(prefix="/api", tags=["attachments"])
 
+# The file types a browser may show in place when someone opens a file's
+# link. Everything else (HTML, SVG, XML, anything unknown) downloads, so
+# an uploaded page never runs as part of SQ.
+_INLINE_EXTS = (
+    {"pdf", "txt", "png", "jpg", "jpeg", "gif", "webp", "bmp"}
+    | attachments.VIDEO_EXTS
+    | attachments.AUDIO_EXTS
+)
+_NOSNIFF = {"X-Content-Type-Options": "nosniff"}
+
+
+def _file_headers(filename: str, stored: str) -> dict:
+    """Headers for a stored file. The stored name's extension decides,
+    because that is what the content type is worked out from."""
+    ext = stored.rsplit(".", 1)[-1].lower() if "." in stored else ""
+    headers = dict(_NOSNIFF)
+    if ext in _INLINE_EXTS:
+        disposition = "inline"
+    else:
+        disposition = "attachment"
+        headers["Content-Security-Policy"] = "default-src 'none'; sandbox"
+    headers["Content-Disposition"] = f"{disposition}; filename*=UTF-8''{quote(filename)}"
+    return headers
+
 
 @router.post("/cards/{card_id}/attachments", status_code=201)
 async def upload(card_id: int, file: UploadFile, request: Request):
     if not store.get_card(card_id):
         raise HTTPException(404)
+    # Checked before the read, so an oversized upload is turned away
+    # without being loaded into memory first.
+    if file.size is not None and file.size > attachments.MAX_SIZE:
+        raise HTTPException(413, "files top out at 100 MB")
     data = await file.read()
     try:
         saved = attachments.save(card_id, file.filename or "file", data)
@@ -41,14 +69,7 @@ def download(attachment_id: int):
     path = attachments.path_for(att)
     if not path.is_file():
         raise HTTPException(410, "the stored file is gone")
-    return FileResponse(
-        path,
-        filename=att["filename"],
-        content_disposition_type="inline",
-        headers={
-            "Content-Disposition": f"inline; filename*=UTF-8''{quote(att['filename'])}"
-        },
-    )
+    return FileResponse(path, headers=_file_headers(att["filename"], att["stored"]))
 
 
 @router.get("/attachments/{attachment_id}/preview")
@@ -87,7 +108,7 @@ def as_stl(attachment_id: int):
         except mesh_convert.ConvertError as exc:
             raise HTTPException(422, str(exc))
         cache.write_bytes(data)
-    return Response(cache.read_bytes(), media_type="model/stl")
+    return Response(cache.read_bytes(), media_type="model/stl", headers=_NOSNIFF)
 
 
 @router.get("/attachments/{attachment_id}/embedded-preview")
@@ -107,7 +128,7 @@ def embedded_preview(attachment_id: int):
     if not found:
         raise HTTPException(404, "no embedded preview in this file")
     data, mime = found
-    return Response(data, media_type=mime)
+    return Response(data, media_type=mime, headers=_NOSNIFF)
 
 
 @router.get("/attachments/{attachment_id}/file-as-pdf")
@@ -121,7 +142,7 @@ def file_as_pdf(attachment_id: int):
     if not path.is_file():
         raise HTTPException(410, "the stored file is gone")
     return FileResponse(path, media_type="application/pdf", filename=att["filename"],
-                        content_disposition_type="inline")
+                        content_disposition_type="inline", headers=_NOSNIFF)
 
 
 @router.delete("/attachments/{attachment_id}", status_code=204)

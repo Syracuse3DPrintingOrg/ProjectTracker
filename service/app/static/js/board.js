@@ -19,10 +19,9 @@
     return resp.json();
   }
 
-  function esc(text) {
-    const div = document.createElement("div");
-    div.textContent = text;
-    return div.innerHTML;
+  // Safe for text and for quoted attribute values alike.
+  function esc(t) {
+    return String(t == null ? "" : t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   }
 
   function checklistItems(text) {
