@@ -1,4 +1,4 @@
-FROM python:3.12-slim
+FROM python:3.15-slim
 
 # adb pops the display up on Android TVs over network debugging.
 RUN apt-get update && apt-get install -y --no-install-recommends adb \

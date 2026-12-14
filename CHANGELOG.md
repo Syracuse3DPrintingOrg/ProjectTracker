@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Changed
+
+- The interface is calmer: solid accent colours instead of gradients, a
+  plain background, square-cornered navigation buttons and slightly
+  rounder controls everywhere else.
+- The container now runs on Python 3.15, with current releases of
+  FastAPI, Uvicorn, httpx and the other libraries, and SortableJS 1.15.7
+  for drag and drop.
+
 ## [0.17.0] - 2026-11-18
 
 ### Added

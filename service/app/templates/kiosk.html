@@ -35,7 +35,7 @@
       padding: 0.2em 0.6em; margin-left: 1vw; cursor: pointer;
     }
     .progress { height: 1vh; background: var(--surface); border: 1px solid var(--border); border-radius: 2px; overflow: hidden; margin-bottom: 1.6vh; }
-    .progress > div { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); width: 0%; transition: width 0.5s; }
+    .progress > div { height: 100%; background: var(--accent); width: 0%; transition: width 0.5s; }
     #tasks { flex: 1; overflow-y: auto; }
     .task {
       display: flex; align-items: center; gap: 2vw;
@@ -58,8 +58,7 @@
     footer .offline { color: var(--warn); }
     footer .spacer { flex: 1; }
     .brand-mark strong {
-      background: linear-gradient(100deg, var(--accent), var(--accent-2));
-      -webkit-background-clip: text; background-clip: text; color: transparent;
+      color: var(--accent);
     }
     .foot-views { display: flex; gap: 1vw; }
     .foot-view {

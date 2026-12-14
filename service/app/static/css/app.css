@@ -11,7 +11,7 @@
   --ok: #2fe38a;
   --warn: #ffb224;
   --glow: 0 0 16px rgba(138, 99, 255, 0.45);
-  --r: 3px;   /* sharp corners everywhere except the nav pills */
+  --r: 4px;
 }
 
 * { box-sizing: border-box; }
@@ -21,11 +21,7 @@
 
 body {
   margin: 0;
-  background:
-    radial-gradient(1100px 500px at 85% -10%, rgba(124, 92, 255, 0.14), transparent 60%),
-    radial-gradient(900px 420px at -10% 110%, rgba(34, 211, 238, 0.08), transparent 60%),
-    var(--bg);
-  background-attachment: fixed;
+  background: var(--bg);
   color: var(--text);
   font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
   min-height: 100vh;
@@ -40,8 +36,7 @@ a { color: var(--accent-2); text-decoration: none; }
   align-items: center;
   gap: 1rem;
   padding: 0.6rem 1rem;
-  background: rgba(18, 21, 31, 0.85);
-  backdrop-filter: blur(8px);
+  background: var(--surface);
   border-bottom: 1px solid var(--border);
   position: sticky;
   top: 0;
@@ -51,22 +46,19 @@ a { color: var(--accent-2); text-decoration: none; }
   font-weight: 800;
   font-size: 1.15rem;
   letter-spacing: 0.04em;
-  background: linear-gradient(100deg, var(--accent) 10%, var(--accent-2) 90%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--accent);
 }
 .nav-pills { display: flex; gap: 0.4rem; margin-left: 0.6rem; flex-wrap: wrap; }
 .nav-pills .pill {
   color: var(--muted);
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: var(--r);
   padding: 0.22rem 0.85rem;
   font-size: 0.86rem;
 }
 .nav-pills .pill:hover { color: var(--text); border-color: var(--accent); box-shadow: var(--glow); }
 .nav-pills .pill.active {
-  background: linear-gradient(100deg, var(--accent), #5b8cff);
+  background: var(--accent);
   border-color: transparent;
   color: #fff;
   box-shadow: var(--glow);
@@ -88,7 +80,7 @@ a { color: var(--accent-2); text-decoration: none; }
   font-weight: 700;
   line-height: 1;
   padding: 2px 5px;
-  border-radius: 9px;
+  border-radius: 4px;
   pointer-events: none;
 }
 .notify-panel {
@@ -147,7 +139,7 @@ button, .btn {
 }
 button:hover, .btn:hover { border-color: var(--accent); box-shadow: var(--glow); }
 button.primary, .btn.primary {
-  background: linear-gradient(100deg, var(--accent), #5b8cff);
+  background: var(--accent);
   border-color: transparent;
   color: #fff;
 }
@@ -300,7 +292,7 @@ label { display: block; margin: 0.6rem 0 0.2rem; color: var(--muted); font-size:
 .child-card.done .child-title { text-decoration: line-through; opacity: 0.55; }
 .child-card.sortable-ghost { opacity: 0.4; }
 .chip.assignee-chip {
-  background: linear-gradient(100deg, var(--accent), #5b8cff);
+  background: var(--accent);
   color: #fff;
   border-color: transparent;
   font-weight: 700;
@@ -468,7 +460,7 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.55); }
   display: flex;
   gap: 0.6rem;
   align-items: baseline;
-  background: linear-gradient(100deg, rgba(255, 178, 36, 0.12), rgba(124, 92, 255, 0.10));
+  background: rgba(255, 178, 36, 0.12);
   border: 1px solid var(--warn);
   border-radius: var(--r);
   padding: 0.55rem 0.8rem;
@@ -700,7 +692,7 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.55); }
 }
 .settings-nav a:hover { color: var(--text); border-color: var(--accent); }
 .settings-nav a.active {
-  background: linear-gradient(100deg, var(--accent), #5b8cff);
+  background: var(--accent);
   color: #fff;
   box-shadow: var(--glow);
 }
@@ -725,10 +717,7 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.55); }
 .stat-tile .stat-value {
   font-size: 1.6rem;
   font-weight: 800;
-  background: linear-gradient(100deg, var(--accent), var(--accent-2));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--accent);
 }
 .stat-tile .stat-label { color: var(--muted); font-size: 0.8rem; }
 
@@ -827,7 +816,7 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.55); }
   }
   .settings-nav a {
     border-color: var(--border);
-    border-radius: 999px;
+    border-radius: var(--r);
     padding: 0.25rem 0.7rem;
     font-size: 0.84rem;
     flex-shrink: 0;
@@ -841,7 +830,7 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.55); }
 .week-bars { display: flex; gap: 6px; align-items: flex-end; height: 130px; }
 .week-bar { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; text-align: center; min-width: 0; }
 .week-bar .bar-fill {
-  background: linear-gradient(180deg, var(--accent-2), var(--accent));
+  background: var(--accent);
   border-radius: 2px 2px 0 0;
   min-height: 2px;
 }
