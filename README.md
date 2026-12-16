@@ -147,3 +147,7 @@ under Settings, Wall displays).
 pip install -r service/requirements.txt pytest
 python -m pytest tests/ -q
 ```
+
+Contributors: turn on the repository's git hooks after cloning with
+`git config core.hooksPath .beads/hooks`. They check commit messages and
+author addresses before a commit or push goes out.

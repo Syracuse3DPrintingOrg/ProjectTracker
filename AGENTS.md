@@ -99,10 +99,19 @@ the owner's inventory, not here: this repo is public.
 
 ## Authorship and Git
 
-- All commits are authored by Dan's GitHub identity
-  (`Syracuse3DPrinting <dm.marafino@gmail.com>`); the repo git config is
-  already set, do not change it. Never add Co-Authored-By trailers, AI
-  attributions, or session links to commit messages.
+- Commits use the configured identity, `Syracuse3DPrinting` with GitHub's
+  noreply address. Do not set a personal address in this clone's git
+  config.
+- No AI attribution anywhere: no co-author trailers naming an assistant,
+  no "Generated with" lines, no session links or session trailers, in
+  commit messages, pull request, issue or release text, or code and
+  workflow comments.
+- The guard: `scripts/attribution-check.sh`, called by the `commit-msg`
+  and `pre-push` hooks in `.beads/hooks/`. A fresh clone turns them on
+  with `git config core.hooksPath .beads/hooks` (`bd hooks install` does
+  the same). The Attribution workflow in `.github/workflows/` checks
+  every push and pull request, so a clone without the hooks is still
+  caught.
 - Development happens on `main` directly.
 - Commit and push are part of done: an unpushed change has not shipped.
   Do not wait to be asked. The one exception is small conversational

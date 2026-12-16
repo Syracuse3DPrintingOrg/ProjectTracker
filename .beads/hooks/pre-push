@@ -1,4 +1,16 @@
 #!/usr/bin/env sh
+# Check every commit about to be pushed for AI attribution and personal
+# addresses. Git passes the refs on stdin, so keep a copy and hand the
+# same lines on to the beads section below.
+_attr_root=$(git rev-parse --show-toplevel) || exit 1
+_attr_stdin=$(cat)
+if [ -n "$_attr_stdin" ] && [ -f "$_attr_root/scripts/attribution-check.sh" ]; then
+  printf '%s\n' "$_attr_stdin" | bash "$_attr_root/scripts/attribution-check.sh" --pre-push || exit 1
+fi
+exec <<_ATTR_STDIN_
+$_attr_stdin
+_ATTR_STDIN_
+
 # --- BEGIN BEADS INTEGRATION v1.0.4 ---
 # This section is managed by beads. Do not remove these markers.
 if command -v bd >/dev/null 2>&1; then
